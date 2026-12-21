@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>The Life Dashboard</title>
+<meta name="claude:search" content="A personal life planner with daily priorities, habits, calendar, routines, notes and groceries. Soft ivory and mauve, mobile-first.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=DM+Sans:wght@400;600&family=Parisienne&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fbf7f0;--card:#fffdf9;--ink:#46383c;--mute:#776a6b;--line:#e8dcd5;--acc:#96606e;--soft:#f4e3e1}
+:root[data-mode=dark]{--bg:#2b2427;--card:#352d30;--ink:#f5ebe6;--mute:#bfadae;--line:#4d4145;--soft:#4a383e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'DM Sans',system-ui,sans-serif}
+h1,h2{font-family:'Cormorant Garamond',Georgia,serif;margin:0;line-height:1.15}h1{font-size:2.1rem}h2{font-size:1.45rem;color:var(--acc)}
+main{max-width:640px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 16px 110px}
+section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin-top:14px}
+header{display:flex;justify-content:space-between;gap:12px;align-items:start}
+.q{font:1.25rem Parisienne,cursive;color:var(--acc)}small,.m{color:var(--mute)}
+button,input,select,textarea{font:inherit;color:inherit;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:8px 12px}
+button{cursor:pointer}.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.row{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:6px 0}.row>span{flex:1;overflow-wrap:anywhere}.done>span{opacity:.55;text-decoration:line-through}
+input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--acc)}
+progress{width:100%;height:8px;accent-color:var(--acc)}.wrap{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}.cal button{padding:0;border:0}.cal .dot{background:var(--soft)}.cal .p{background:var(--acc)}
+nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{border:0;font-size:.75rem;padding:4px}nav .on{background:var(--soft);color:var(--acc);font-weight:600}
+dialog{border:1px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);width:min(520px,100%);margin:auto auto 0}
+dialog label{display:block;margin:8px 0}dialog label>input:not([type=checkbox]),dialog select,dialog textarea{width:100%;display:block}
+.av{width:52px;height:52px;border-radius:50%;object-fit:cover;background:var(--soft);padding:0;overflow:hidden}
+@media(min-width:800px){nav{top:0;right:auto;width:180px;display:flex;flex-direction:column;border-right:1px solid var(--line)}nav button{font-size:1rem;text-align:left;padding:8px 12px}main{padding-left:200px;max-width:860px}}
+</style></head><body><main id="app"></main><nav id="nav"></nav><dialog id="dlg"></dialog>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,at=s=>new Date(s+'T12:00');
+const who=['Whole family','Me','My son','My daughter'],DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const T={priorities:['Priority',['title','date:date']],tasks:['Task',['title','date:date','who:who']],habits:['Habit',['title','category','days:days']],events:['Event',['title','date:date','time:time','who:who','repeat:repeat','category','location','notes:area']],routine:['Routine step',['title','time:time','period:period']],notes:['Note',['title','who:who','notes:area']],groceries:['Grocery item',['title','qty','category:cat','notes']]};
+const fresh=()=>({v:1,set:{name:'',accent:'#96606e',mode:'light',week:1,fmt:'long',order:['priorities','habits','calendar','progress','quick'],hide:[],photo:''},...Object.fromEntries(Object.keys(T).map(k=>[k,[]]))});
+let S=fresh(),page='home',day=ymd(new Date()),db,err='';
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('lifedash',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=no});
+function save(){try{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(S,'s');t.onerror=t.onabort=fail}catch(e){fail()}}
+function fail(){err='Changes are not being saved on this device. Copy a backup from More.';render()}
+const fmt=d=>at(d).toLocaleDateString(S.set.fmt=='iso'?'en-CA':S.set.fmt=='dmy'?'en-GB':undefined,S.set.fmt=='long'?{weekday:'long',month:'long',day:'numeric'}:{});
+const occurs=(e,d)=>{if(!e.date||d<e.date)return false;const a=at(e.date),b=at(d);return e.date==d||e.repeat=='daily'||e.repeat=='weekly'&&a.getDay()==b.getDay()||e.repeat=='monthly'&&a.getDate()==b.getDate()||e.repeat=='yearly'&&e.date.slice(5)==d.slice(5)};
+const due=(h,d)=>!h.days?.length||h.days.includes(at(d).getDay());
+const isDone=(k,x,d)=>['habits','routine','events'].includes(k)?!!x.log?.[d]:!!x.done;
+function streak(h){let n=0,d=new Date();if(!h.log?.[ymd(d)])d.setDate(d.getDate()-1);for(let i=0;i<3650;i++,d.setDate(d.getDate()-1)){const s=ymd(d);if(!due(h,s))continue;if(!h.log?.[s])break;n++}return n}
+function items(k,d){let a=[...S[k]];if(k=='priorities')a=a.filter(x=>x.date==d);if(k=='habits')a=a.filter(x=>due(x,d));if(k=='events')a=a.filter(x=>occurs(x,d));return a.sort((x,y)=>(x.time||'99').localeCompare(y.time||'99'))}
+const row=(k,x,d)=>`<div class="row ${isDone(k,x,d)?'done':''}">${k=='notes'?'':`<input type=checkbox aria-label="Done" ${isDone(k,x,d)?'checked':''} data-a="tick" data-k="${k}" data-i="${x.id}" data-d="${d}">`}<span>${esc(x.title)}<br><small>${esc([x.time,x.qty,x.category,x.period,x.who,k=='tasks'&&x.date?fmt(x.date):'',k=='habits'?streak(x)+' day streak':'',x.location,x.notes].filter(Boolean).join(', '))}</small></span><button data-a="edit" data-k="${k}" data-i="${x.id}" data-d="${d}">Edit</button></div>`;
+function card(title,k,a,d=day,empty='Nothing here yet.'){return `<section><h2>${title}</h2>${a.map(x=>row(k,x,d)).join('')||`<p class=m>${empty}</p>`}<div class=wrap><button class=p data-a="add" data-k="${k}" data-d="${d}">Add ${T[k][0].toLowerCase()}</button></div></section>`}
+const bar=(label,k,d)=>{const a=k=='tasks'?S.tasks.filter(x=>!x.date||x.date==d):items(k,d),n=a.filter(x=>isDone(k,x,d)).length;return `<p>${label}: ${n} of ${a.length}${a.length?` (${Math.round(n/a.length*100)}%)`:''}<progress max="${a.length||1}" value="${n}"></progress></p>`};
+const btn=(a,v,l,c='')=>`<button class="${c}" data-a="${a}" data-v="${v}">${l}</button>`;
+function calendar(){const c=at(day),y=c.getFullYear(),m=c.getMonth(),off=(new Date(y,m,1).getDay()-S.set.week+7)%7;let g=[0,1,2,3,4,5,6].map(i=>`<small>${DN[(i+ +S.set.week)%7]}</small>`).join('')+'<i></i>'.repeat(off);for(let i=1;i<=new Date(y,m+1,0).getDate();i++){const d=ymd(new Date(y,m,i));g+=btn('day',d,i,d==day?'p':items('events',d).length?'dot':'')}
+return `<section><div class=row>${btn('month',-1,'Previous')}<span><h2>${c.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</h2></span>${btn('month',1,'Next')}</div><div class=cal>${g}</div></section>`+card(fmt(day),'events',items('events',day))}
+const W={priorities:t=>{const a=items('priorities',t);return card('Today’s priorities','priorities',a,t,'Choose up to three things that matter today.')},habits:t=>card('Today’s habits','habits',items('habits',t),t)+bar('Habits today','habits',t),
+calendar:t=>{let a=[];for(let i=0;i<30&&a.length<4;i++){const d=new Date();d.setDate(d.getDate()+i);for(const e of items('events',ymd(d)))if(a.length<4)a.push([ymd(d),e])}return `<section><h2>Coming up</h2>${a.map(([d,e])=>`<div class=row><span>${esc(e.title)}<br><small>${fmt(d)} ${esc(e.time)}</small></span>${btn('day',d,'View')}</div>`).join('')||'<p class=m>No events in the next 30 days.</p>'}<div class=wrap>${btn('go','calendar','Open calendar')}</div></section>`},
+progress:t=>`<section><h2>Daily progress</h2>${bar('Tasks','tasks',t)}${bar('Habits','habits',t)}${bar('Routine','routine',t)}</section>`,
+quick:()=>`<section><h2>Quick add</h2><div class=wrap>${['tasks','events','notes','groceries','habits'].map(k=>`<button data-a="add" data-k="${k}">${T[k][0]}</button>`).join('')}${btn('go','planner','Daily planner','p')}</div></section>`};
+function render(){const s=S.set,t=ymd(new Date()),r=document.documentElement;r.dataset.mode=s.mode;r.style.setProperty('--acc',s.accent);
+const q=['Begin gently.','One thing at a time.','Small steps still count.','Rest is part of the plan.'][new Date().getDate()%4],left=items('events',t).filter(e=>!isDone('events',e,t)).length;let h='';
+if(page=='home')h=`<header><div><h1>Hello${s.name?', '+esc(s.name):''}</h1><div>${fmt(t)}</div><div class=q>${q}</div>${btn('day',t,left+' reminders today')}</div><button class=av data-a="go" data-v="more" aria-label="Profile">${s.photo?`<img class=av src="${esc(s.photo)}" alt="">`:'Me'}</button></header>`+s.order.filter(k=>!s.hide.includes(k)).map(k=>W[k](t)).join('');
+if(page=='calendar')h='<h1>Calendar</h1><p class=m>Appointments and recurring events.</p>'+calendar();
+if(page=='life')h='<h1>My Life</h1><p class=m>Your lists and notes.</p>'+card('Tasks','tasks',items('tasks',t),t)+card('Habits for today','habits',items('habits',t),t)+card('All habits','habits',S.habits,t)+card('Notes','notes',S.notes)+card('Groceries','groceries',S.groceries);
+if(page=='family')h='<h1>Family</h1><p class=m>Upcoming events and notes for each of you.</p>'+W.calendar(t)+who.map(w=>`<section><h2>${w}</h2>${['events','tasks','notes'].map(k=>S[k].filter(x=>x.who==w).map(x=>row(k,x,k=='events'?x.date:t)).join('')).join('')||'<p class=m>Assign an event, task or note to see it here.</p>'}</section>`).join('');
+if(page=='planner')h=`<h1>Daily planner</h1><p class=m>${fmt(t)}</p>`+['priorities','events','tasks','routine'].map(k=>card(T[k][0]+' list',k,k=='tasks'?S.tasks.filter(x=>!x.date||x.date==t):items(k,t),t)).join('');
+if(page=='more')h=`<h1>Settings</h1><p class=m>Make it yours.</p><section><h2>Profile and appearance</h2><div class=wrap>${btn('settings','','Edit settings','p')}</div></section><section><h2>Home cards</h2>${s.order.map((k,i)=>`<div class=row><span>${k}</span>${btn('up',i,'Up')}${btn('hide',k,s.hide.includes(k)?'Show':'Hide')}</div>`).join('')}</section><section><h2>Reminders</h2><p>Reminders show only inside the app. iPhone push notifications are not set up.</p></section><section><h2>Your data</h2><p class=m>Stored only in this browser. Back it up regularly.</p><div class=wrap>${btn('export','','Back up')}${btn('import','','Restore')}</div><h2>Reset</h2><div class=wrap>${Object.keys(T).map(k=>btn('reset',k,k)).join('')}${btn('reset','all','Entire app')}</div></section>`;
+$('#app').innerHTML=(err?`<section role=alert>${err}</section>`:'')+h;
+$('#nav').innerHTML=[['home','⌂','Home'],['calendar','▦','Calendar'],['life','✿','My Life'],['family','♡','Family'],['more','☰','More']].map(([p,i,l])=>btn('go',p,i+'<br>'+l,page==p?'on':'')).join('')}
+function sheet(title,body,ok,label='Save'){const d=$('#dlg');d.innerHTML=`<form method=dialog><h2>${title}</h2>${body}<p role=alert></p><div class=wrap><button class=p value=ok>${label}</button><button value=no formnovalidate>Cancel</button></div></form>`;d.querySelector('form').onsubmit=e=>{if(e.submitter?.value!='ok')return;e.preventDefault();const m=ok(new FormData(e.target));if(m)d.querySelector('[role=alert]').textContent=m;else{d.close();save();render()}};d.open||d.showModal()}
+const sel=(n,o,v)=>`<select name=${n}>${o.map(x=>{const[a,b]=[].concat(x);return `<option value="${a}" ${a==v?'selected':''}>${b??a}</option>`}).join('')}</select>`;
+function edit(k,x,d){const v=x||{date:d||day,days:[]};
+sheet((x?'Edit ':'Add ')+T[k][0].toLowerCase(),T[k][1].map(f=>{const[n,t]=f.split(':'),o={who,repeat:['none','daily','weekly','monthly','yearly'],period:['Morning','Afternoon','Evening','Night'],cat:['Produce','Meat and seafood','Dairy','Pantry','Frozen','Household','Baby','Personal care']}[t];
+if(t=='days')return `<p>Days (none means daily)</p><div class=wrap>${DN.map((a,i)=>`<label><input type=checkbox name=days value=${i} ${v.days?.includes(i)?'checked':''}> ${a}</label>`).join('')}</div>`;
+return `<label>${n}${o?sel(n,o,v[n]):t=='area'?`<textarea name=${n}>${esc(v[n])}</textarea>`:`<input name=${n} type=${t||'text'} value="${esc(v[n])}" ${n=='title'?'required':''}>`}</label>`}).join('')+(x?`<button type=button data-a="del" data-k="${k}" data-i="${x.id}">Delete</button>`:''),f=>{const n=Object.fromEntries(f);n.title=n.title.trim();if(!n.title)return 'Enter a title.';if(T[k][1].includes('days:days'))n.days=f.getAll('days').map(Number);
+if((k=='priorities'||k=='events')&&!n.date)return 'Choose a date.';
+const others=S[k].filter(y=>y!=x);if(others.some(y=>y.title.toLowerCase()==n.title.toLowerCase()&&y.date==n.date&&y.time==n.time&&y.who==n.who&&y.period==n.period))return 'That already exists.';
+if(k=='priorities'&&others.filter(y=>y.date==n.date).length>2)return 'That day already has three priorities.';
+x?Object.assign(x,n):S[k].push({id:Date.now().toString(36)+Math.random().toString(36).slice(2),log:{},...n})})}
+const ask=(msg,fn)=>sheet('Please confirm',`<p>${msg}</p>`,()=>{fn()},'Yes, continue');
+function valid(d){return d&&d.v===1&&d.set&&Array.isArray(d.set.order)&&Array.isArray(d.set.hide)&&d.set.order.every(k=>W[k])&&Object.keys(T).every(k=>Array.isArray(d[k])&&d[k].every(x=>x&&/^[a-z0-9]+$/.test(x.id)&&typeof x.title=='string'))}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,v,k,i,d}=b.dataset,x=k&&S[k].find(y=>y.id==i),s=S.set;
+if(a=='add')return edit(k,null,d);if(a=='edit')return edit(k,x,d);
+if(a=='del')return ask('Permanently delete this item?',()=>S[k]=S[k].filter(y=>y.id!=i));
+if(a=='reset')return ask(`Permanently erase ${v=='all'?'all data and settings':v}?`,()=>v=='all'?S=fresh():S[v]=[]);
+if(a=='tick'){if(['habits','routine','events'].includes(k)){x.log||={};x.log[d]=b.checked}else x.done=b.checked;save()}
+if(a=='go')page=v;if(a=='day'){day=v;page='calendar'}
+if(a=='month'){const c=at(day);day=ymd(new Date(c.getFullYear(),c.getMonth()+ +v,1))}
+if(a=='up'&&+v){[s.order[v-1],s.order[v]]=[s.order[v],s.order[v-1]];save()}
+if(a=='hide'){s.hide=s.hide.includes(v)?s.hide.filter(y=>y!=v):[...s.hide,v];save()}
+if(a=='settings')return sheet('Settings',`<label>Name<input name=name value="${esc(s.name)}"></label><label>Photo<input type=file accept="image/*" id=ph></label><label>Theme${sel('mode',['light','dark'],s.mode)}</label><label>Accent${sel('accent',[['#96606e','Dusty rose'],['#7d6275','Mauve'],['#816c60','Taupe']],s.accent)}</label><label>Week starts${sel('week',[[1,'Monday'],[0,'Sunday']],s.week)}</label><label>Date format${sel('fmt',[['long','Long'],['dmy','Day/month/year'],['iso','Year-month-day']],s.fmt)}</label>`,f=>{Object.assign(s,Object.fromEntries(f));const p=$('#ph').files[0];if(p){const r=new FileReader();r.onload=()=>{s.photo=r.result;save();render()};r.readAsDataURL(p)}});
+if(a=='export'){const j=JSON.stringify(S);return sheet('Back up',`<p>Copy this text somewhere safe, or download it from the hosted app.</p><textarea rows=6 readonly>${esc(j)}</textarea><p><a download="life-backup-${ymd(new Date())}.json" href="data:application/json,${encodeURIComponent(j)}">Download file</a></p>`,()=>{},'Done')}
+if(a=='import')return sheet('Restore',`<p>This replaces everything now in the app.</p><label>Paste backup text<textarea name=j rows=5></textarea></label><label>Or choose a file<input type=file id=bf></label>`,f=>{try{const n=JSON.parse(f.get('j'));if(!valid(n))throw 0;S=n}catch(e){return 'That is not a valid backup.'}},'Replace my data');
+render()});
+document.addEventListener('change',async e=>{if(e.target.id=='bf'&&e.target.files[0])$('[name=j]').value=await e.target.files[0].text()});
+(async()=>{try{db=await idb();const s=await new Promise((ok,no)=>{const r=db.transaction('kv').objectStore('kv').get('s');r.onsuccess=()=>ok(r.result);r.onerror=no});if(s)S=s}catch(e){db=null;err='Storage is unavailable, so changes will not be kept.'}render()})();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
