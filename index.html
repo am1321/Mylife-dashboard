@@ -44,10 +44,29 @@ vocab:['Arabic word',['title','meaning','category:o:Vocabulary|Number|Simple wor
 lessons:['Lesson',['title','subject:o:Pillars of Islam|Pillars of Iman|Stories of the Prophets|Islamic manners|Daily duas|Basic fiqh|Seerah|Islamic history|Names of Allah','status:o:Planned|Learning|Covered','notes:area']],
 sessions:['Learning session',['title','date:date','subject:o:Quran|Arabic|Islamic studies','minutes:number','covered:area','needs revision:area','notes:area']],
 letters:['Arabic letter',['title','recognises:check','pronounces:check','writes:check','notes']]});
+Object.assign(T,{
+salah:['Prayer',['title']],adhkar:['Adhkar',['title']],deeds:['Daily Islamic goal',['title']],
+quranlog:['Quran entry',['title','date:date','type:o:Reading|Memorisation|Revision','ayah range','pages:number','notes:area']],
+study:['Learning item',['title','type:o:Book|Lecture|Course|Topic|Learning goal','status:o:Planned|In progress|Completed','notes:area']],
+sadaqah:['Sadaqah',['title','date:date','amount:number','notes']],fasting:['Fast',['title','date:date','status:o:Planned|Completed|To make up','notes']],
+ramadan:['Ramadan plan',['title','date:date','notes:area']],reflections:['Reflection',['title','date:date','notes:area']],
+chores:['Cleaning task',['title','kind:o:Daily|Weekly|Monthly|Deep|Seasonal','days:days','notes']],
+laundry:['Laundry category',['title','wash:check','dry:check','fold:check','put away:check','notes']],
+pantry:['Pantry or fridge item',['title','qty','expires:date','category:o:Pantry|Fridge|Freezer','notes']],
+upkeep:['Home item',['title','type:o:Maintenance|Cleaning equipment|Home project|Repair|Household information','date:date','status:o:To do|In progress|Done','notes:area']],
+hroutine:['Household routine step',['title','time:time','period:o:Morning|Afternoon|Evening']],
+plans:['Workout plan',['title','exercises:area']],workouts:['Workout',['title','date:date','type','exercises:area','minutes:number']],
+steps:['Step entry',['title','date:date','steps:number','notes']],nutrition:['Food entry',['title','date:date','meal:o:Breakfast|Lunch|Dinner|Snack','calories:number','protein g:number','carbs g:number','fats g:number']],
+weights:['Weight entry',['title','date:date','weight:number']],
+mealplan:['Planned meal',['title','date:date','meal:o:Breakfast|Lunch|Dinner|Snack','notes']],
+recipes:['Recipe',['title','image:img','ingredients (one per line):area','instructions:area','prep minutes:number','cook minutes:number','servings:number','nutrition:area','notes:area','favourite:check']],
+prep:['Meal prep',['title','date:date','ingredients to prepare:area','instructions:area','storage:area','meals prepared:number','meals remaining:number']]});
+T.care[1][1]='category:o:Skincare|Haircare|Body care|Weekly self-care|Weekly treatment|Monthly treatment';
+T.events[1].push('provider','follow up:date');
 const seed=(p,a)=>a.map((t,i)=>({id:p+i,title:t,log:{}}));
 const MS=[['By 2 months',0,'Calms when spoken to or picked up|Looks at your face|Smiles when you talk or smile'],['By 2 months',1,'Makes sounds other than crying|Reacts to loud sounds'],['By 2 months',2,'Watches you as you move|Looks at a toy for several seconds'],['By 2 months',4,'Holds head up on tummy|Moves both arms and legs|Opens hands briefly'],['By 4 months',0,'Smiles to get your attention|Chuckles'],['By 4 months',1,'Coos|Turns head toward your voice'],['By 4 months',2,'Looks at own hands with interest'],['By 4 months',4,'Holds head steady|Holds a toy|Pushes up on elbows'],['By 6 months',0,'Knows familiar people|Laughs'],['By 6 months',1,'Takes turns making sounds|Squeals'],['By 6 months',2,'Reaches for a toy|Puts things in mouth'],['By 6 months',4,'Rolls from tummy to back|Pushes up with straight arms']];
 const AREA=['Social and emotional','Communication','Cognitive','Physical','Motor skills'];
-const seeds=()=>({activities:seed('a',['Tummy time','Developmental play','Talking and interaction','Reading','Sensory activities','Outdoor time, when appropriate']),quran:seed('q',['Daily Quran practice','Revision','Listening practice']),letters:seed('l','ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي'.split(' ')),milestones:MS.flatMap(([age,n,l])=>l.split('|').map(title=>({age,area:AREA[n],title}))).map((x,i)=>({id:'m'+i,...x})),people:{}});
+const seeds=()=>({water:{},salah:seed('s',['Fajr','Dhuhr','Asr','Maghrib','Isha']),adhkar:seed('d',['Morning adhkar','Evening adhkar','After-prayer adhkar','General daily adhkar']),activities:seed('a',['Tummy time','Developmental play','Talking and interaction','Reading','Sensory activities','Outdoor time, when appropriate']),quran:seed('q',['Daily Quran practice','Revision','Listening practice']),letters:seed('l','ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي'.split(' ')),milestones:MS.flatMap(([age,n,l])=>l.split('|').map(title=>({age,area:AREA[n],title}))).map((x,i)=>({id:'m'+i,...x})),people:{}});
 const fresh=()=>({v:1,set:{name:'',accent:'#96606e',mode:'light',week:1,fmt:'long',order:['priorities','habits','calendar','progress','quick'],hide:[],photo:''},...Object.fromEntries(Object.keys(T).map(k=>[k,[]])),...seeds()});
 let S=fresh(),page='home',day=ymd(new Date()),db,err='';
 const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('lifedash',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=no});
@@ -56,12 +75,13 @@ function fail(){err='Changes are not being saved on this device. Copy a backup f
 const fmt=d=>at(d).toLocaleDateString(S.set.fmt=='iso'?'en-CA':S.set.fmt=='dmy'?'en-GB':undefined,S.set.fmt=='long'?{weekday:'long',month:'long',day:'numeric'}:{});
 const occurs=(e,d)=>{if(!e.date||d<e.date)return false;const a=at(e.date),b=at(d);return e.date==d||e.repeat=='daily'||e.repeat=='weekly'&&a.getDay()==b.getDay()||e.repeat=='monthly'&&a.getDate()==b.getDate()||e.repeat=='yearly'&&e.date.slice(5)==d.slice(5)};
 const due=(h,d)=>!h.days?.length||h.days.includes(at(d).getDay());
-const isDone=(k,x,d)=>LOG.includes(k)?!!x.log?.[d]:k=='milestones'?!!x.observed:!!x.done;
-const LOG=['habits','routine','events','care','activities','quran'],NOTICK=['notes','journal','reading','goals','vision','dates','tummy','babynotes','surahs','vocab','lessons','sessions'];
+const isDone=(k,x,d)=>LOG.includes(k)?!!x.log?.[key(k,x,d)]:k=='milestones'?!!x.observed:!!x.done;
+const key=(k,x,d)=>{if(k!='chores')return d;const a=at(d);if(x.kind=='Weekly'){a.setDate(a.getDate()-(a.getDay()+7-S.set.week)%7);return ymd(a)}return x.kind=='Monthly'?d.slice(0,7):x.kind=='Seasonal'?d.slice(0,4)+'q'+Math.floor(a.getMonth()/3):x.kind=='Deep'?'once':d};
+const LOG=['habits','routine','events','care','activities','quran','salah','adhkar','deeds','hroutine','chores'],NOTICK=['notes','journal','reading','goals','vision','dates','tummy','babynotes','surahs','vocab','lessons','sessions','quranlog','study','sadaqah','fasting','ramadan','reflections','laundry','pantry','upkeep','plans','steps','nutrition','weights','mealplan','recipes','prep'];
 function streak(h){let n=0,d=new Date();if(!h.log?.[ymd(d)])d.setDate(d.getDate()-1);for(let i=0;i<3650;i++,d.setDate(d.getDate()-1)){const s=ymd(d);if(!due(h,s))continue;if(!h.log?.[s])break;n++}return n}
 function items(k,d){let a=[...S[k]];if(k=='priorities')a=a.filter(x=>x.date==d);if(k=='habits'||k=='care')a=a.filter(x=>due(x,d));if(k=='events')a=a.filter(x=>occurs(x,d));return a.sort((x,y)=>(x.time||'99').localeCompare(y.time||'99'))}
-const info=(k,x)=>T[k][1].map(f=>{const[n,t]=f.split(':');if(n=='title'||t=='days'||t=='img'||!x[n])return '';return t=='check'?n:t=='date'?n+' '+fmt(x[n]):t=='number'?x[n]+' '+n:x[n]}).concat(k=='habits'?streak(x)+' day streak':'').filter(Boolean).join(', ');
-const row=(k,x,d)=>`<div class="row ${!NOTICK.includes(k)&&k!='milestones'&&isDone(k,x,d)?'done':''}">${NOTICK.includes(k)||k=='letters'?'':`<input type=checkbox aria-label="Done" ${isDone(k,x,d)?'checked':''} data-a="tick" data-k="${k}" data-i="${x.id}" data-d="${d}">`}<span>${x.image?`<img src="${esc(x.image)}" alt="" style="max-width:100%;border-radius:12px"><br>`:''}${esc(x.title)}<br><small>${esc(info(k,x))}</small>${k=='goals'?`<progress max=100 value="${+x['progress (%)']||0}"></progress>`:''}</span><button data-a="edit" data-k="${k}" data-i="${x.id}" data-d="${d}">Edit</button></div>`;
+const info=(k,x)=>T[k][1].map(f=>{const[n,t]=f.split(':');if(n=='title'||t=='check'||t=='days'||t=='img'||!x[n])return '';return t=='check'?n:t=='date'?n+' '+fmt(x[n]):t=='number'?x[n]+' '+n:x[n]}).concat(k=='chores'?(x.days||[]).map(i=>DN[i]).join(' '):'',k=='habits'?streak(x)+' day streak':'').filter(Boolean).join(', ');
+const row=(k,x,d)=>`<div class="row ${!NOTICK.includes(k)&&k!='milestones'&&isDone(k,x,d)?'done':''}">${NOTICK.includes(k)||k=='letters'?'':`<input type=checkbox aria-label="Done" ${isDone(k,x,d)?'checked':''} data-a="tick" data-k="${k}" data-i="${x.id}" data-d="${d}">`}<span>${x.image?`<img src="${esc(x.image)}" alt="" style="max-width:100%;border-radius:12px"><br>`:''}${esc(x.title)}<br><small>${esc(info(k,x))}</small>${T[k][1].filter(f=>f.endsWith(':check')).map(f=>{const c=f.split(':')[0];return `<label style="display:inline-flex;gap:4px;align-items:center;min-height:44px;margin-right:10px"><input type=checkbox data-a="flag" data-k="${k}" data-i="${x.id}" data-v="${c}" ${x[c]?'checked':''}>${c}</label>`}).join('')}${k=='recipes'?`<button data-a="shop" data-k="${k}" data-i="${x.id}">Add to groceries</button>`:''}${k=='goals'?`<progress max=100 value="${+x['progress (%)']||0}"></progress>`:''}</span><button data-a="edit" data-k="${k}" data-i="${x.id}" data-d="${d}">Edit</button></div>`;
 function card(title,k,a,d=day,empty='Nothing here yet.'){return `<section><h2>${title}</h2>${a.map(x=>row(k,x,d)).join('')||`<p class=m>${empty}</p>`}<div class=wrap><button class=p data-a="add" data-k="${k}" data-d="${d}">Add ${T[k][0].toLowerCase()}</button></div></section>`}
 const bar=(label,k,d)=>{const a=k=='tasks'?S.tasks.filter(x=>!x.date||x.date==d):items(k,d),n=a.filter(x=>isDone(k,x,d)).length;return `<p>${label}: ${n} of ${a.length}${a.length?` (${Math.round(n/a.length*100)}%)`:''}<progress max="${a.length||1}" value="${n}"></progress></p>`};
 const btn=(a,v,l,c='')=>`<button class="${c}" data-a="${a}" data-v="${v}">${l}</button>`;
@@ -104,11 +124,35 @@ h='<h1>My son</h1><p class=m>Gentle Islamic learning at home.</p>'+tabs(['Quran'
 ()=>list('Today’s practice','quran')+list('Surahs','surahs'),
 ()=>`<section><h2>Letters</h2><p class=m>Tap a letter to mark recognising, saying and writing.</p><div class=cal dir=rtl>${S.letters.map(x=>`<button class="${x.recognises&&x.pronounces&&x.writes?'p':x.recognises||x.pronounces||x.writes?'dot':''}" style="font-size:1.8rem;min-height:52px" data-a="edit" data-k="letters" data-i="${x.id}">${esc(x.title)}</button>`).join('')}</div></section>`+list('Words and numbers','vocab'),
 ()=>list('Islamic studies','lessons'),()=>list('Learning sessions','sessions',[...S.sessions].sort((a,b)=>b.date.localeCompare(a.date))),()=>person('My son')+theirs('My son')][n]()}
+const desc=(k)=>[...S[k]].sort((a,b)=>(b.date||'').localeCompare(a.date||'')),head=(h,p)=>`<h1>${h}</h1><p class=m>${p}</p>`;
+if(page=='faith'){const M=t.slice(0,7);h=head('Islamic lifestyle','Your own worship and learning.')+tabs(['Daily','Quran','Learning','Giving and Ramadan'])+[
+()=>list('Salah today','salah')+bar('Salah','salah',t)+stat(S.salah.map(x=>`${esc(x.title)}: ${Object.keys(x.log||{}).filter(d=>d.startsWith(M)&&x.log[d]).length} of ${+t.slice(8)} days this month`))+list('Adhkar','adhkar')+list('Today’s Islamic goals','deeds')+list('Islamic reminders','events',S.events.filter(e=>e.category=='Islamic'),'Me').replace(/data-a="add"/,'data-a="add" data-c="Islamic"'),
+()=>list('Quran reading, memorisation and revision','quranlog',desc('quranlog')),()=>list('Books, lectures, courses and goals','study'),
+()=>list('Sadaqah','sadaqah',desc('sadaqah'))+list('Fasting','fasting',desc('fasting'))+list('Ramadan planner','ramadan')+list('Reflections','reflections',desc('reflections'))][tab.faith||0]()}
+if(page=='house')h=head('Home','Cleaning, laundry, food and upkeep.')+tabs(['Cleaning','Laundry','Groceries','Pantry','Upkeep','Routines'])+[
+()=>['Daily','Weekly','Monthly','Deep','Seasonal'].map(g=>list(g+' cleaning','chores',S.chores.filter(x=>x.kind==g&&(g!='Daily'||due(x,t))))).join(''),
+()=>list('Laundry','laundry'),
+()=>T.groceries[1][2]&&list('Grocery list','groceries',[...S.groceries].sort((a,b)=>(a.category||'').localeCompare(b.category||''))),
+()=>list('Pantry and fridge','pantry',[...S.pantry].sort((a,b)=>(a.expires||'9').localeCompare(b.expires||'9'))),()=>list('Maintenance and projects','upkeep'),()=>list('Household routines','hroutine',items('hroutine',t))][tab.house||0]();
+if(page=='health'){const w=S.water[t]||0,pts=desc('weights').reverse(),vals=pts.map(x=>+x.weight),lo=Math.min(...vals),hi=Math.max(...vals),total=f=>S.nutrition.filter(x=>x.date==t).reduce((m,x)=>m+(+x[f]||0),0);
+h=head('Health and wellness','Set only the goals you want.')+`<div class=wrap>${btn('targets','','Edit health goals')}</div>`+tabs(['Fitness','Activity','Water','Nutrition','Weight','Care','Visits'])+[
+()=>stat([`This week: ${S.workouts.filter(x=>x.done&&week(x)).length} workouts completed, ${sum(S.workouts.filter(x=>x.done&&week(x)))} min.`])+list('Workouts','workouts',desc('workouts'))+list('My plans','plans'),
+()=>stat([`This week: ${S.steps.filter(week).reduce((m,x)=>m+(+x.steps||0),0)} steps.`,s['step goal']?'Daily goal: '+esc(s['step goal']):'No step goal set.'])+list('Steps and activity','steps',desc('steps')),
+()=>`<section><h2>Water</h2><p>Today: ${w} ml${s['water goal']?' of '+esc(s['water goal'])+' ml<progress max="'+ +s['water goal']+'" value="'+w+'"></progress>':''}</p><div class=wrap>${btn('water',250,'Add 250 ml','p')}${btn('water',500,'Add 500 ml')}${btn('water',-250,'Remove 250 ml')}</div></section>`,
+()=>stat([['calories','calorie target'],['protein g','protein target'],['carbs g','carb target'],['fats g','fat target']].map(([f,g])=>`${f}: ${total(f)}${s[g]?' of '+esc(s[g]):''}`))+list('Food log','nutrition',desc('nutrition')),
+()=>(pts.length>1?`<section><h2>Progress (${s.wu||'kg'})</h2><p>${lo} to ${hi}${s['goal weight']?', goal '+esc(s['goal weight']):''}</p><svg viewBox="0 0 300 100" width="100%"><polyline fill=none stroke="${s.accent}" stroke-width=3 points="${vals.map((v,i)=>`${i/(vals.length-1)*294+3},${95-(v-lo)/(hi-lo||1)*90}`).join(' ')}"/></svg></section>`:'')+list('Weight records','weights',desc('weights')),
+()=>list('Care due today','care',items('care',t))+list('All care and treatments','care'),
+()=>list('Appointments','events',S.events.filter(e=>e.category=='Health')).replace(/data-a="add"/,'data-a="add" data-c="Health"')][tab.health||0]()}
+if(page=='meals'){const days=[0,1,2,3,4,5,6].map(i=>{const d=at(t);d.setDate(d.getDate()-(d.getDay()+7-s.week)%7+i);return ymd(d)});
+h=head('Meals','Plan, cook and prepare.')+tabs(['This week','Recipes','Favourites','Meal prep'])+[
+()=>days.map(d=>card(fmt(d),'mealplan',S.mealplan.filter(x=>x.date==d),d)).join(''),
+()=>list('Recipe library','recipes'),()=>list('Favourite recipes','recipes',S.recipes.filter(x=>x.favourite)),()=>list('Meal prep plan','prep',desc('prep'))][tab.meals||0]()}
+if(page=='more')h=`<section><h2>My sections</h2><div class=wrap>${[['faith','Islamic lifestyle'],['house','Home'],['health','Health'],['meals','Meals']].map(([p,l])=>btn('go',p,l,'p')).join('')}</div></section>`+h;
 $('#app').innerHTML=(err?`<section role=alert>${err}</section>`:'')+h;
-$('#nav').innerHTML=[['home','⌂','Home'],['calendar','▦','Calendar'],['life','✿','My Life'],['family','♡','Family'],['more','☰','More']].map(([p,i,l])=>btn('go',p,i+'<br>'+l,page==p||p=='family'&&(page=='son'||page=='baby')?'on':'')).join('')}
+$('#nav').innerHTML=[['home','⌂','Home'],['calendar','▦','Calendar'],['life','✿','My Life'],['family','♡','Family'],['more','☰','More']].map(([p,i,l])=>btn('go',p,i+'<br>'+l,page==p||p=='more'&&['faith','house','health','meals'].includes(page)||p=='family'&&(page=='son'||page=='baby')?'on':'')).join('')}
 function sheet(title,body,ok,label='Save'){const d=$('#dlg');d.innerHTML=`<form method=dialog><h2>${title}</h2>${body}<p role=alert></p><div class=wrap><button class=p value=ok>${label}</button><button value=no formnovalidate>Cancel</button></div></form>`;d.querySelector('form').onsubmit=e=>{if(e.submitter?.value!='ok')return;e.preventDefault();const m=ok(new FormData(e.target));if(m)d.querySelector('[role=alert]').textContent=m;else{d.close();save();render()}};d.open||d.showModal()}
 const sel=(n,o,v)=>`<select name=${n}>${o.map(x=>{const[a,b]=[].concat(x);return `<option value="${a}" ${a==v?'selected':''}>${b??a}</option>`}).join('')}</select>`;
-function edit(k,x,d,w){const v=x||{date:d||day,days:[],who:w,title:k=='tummy'?'Tummy time':''};
+function edit(k,x,d,w){const v=x||{date:d||day,days:[],who:w,title:{tummy:'Tummy time',steps:'Steps',weights:'Weight'}[k]||''};
 sheet((x?'Edit ':'Add ')+T[k][0].toLowerCase(),T[k][1].map(f=>{const[n,t]=f.split(':'),o={who,repeat:['none','daily','weekly','monthly','yearly'],period:['Morning','Afternoon','Evening','Night'],cat:['Produce','Meat and seafood','Dairy','Pantry','Frozen','Household','Baby','Personal care']}[t];
 if(t=='days')return `<p>Days (none means daily)</p><div class=wrap>${DN.map((a,i)=>`<label><input type=checkbox name=days value=${i} ${v.days?.includes(i)?'checked':''}> ${a}</label>`).join('')}</div>`;
 if(t=='o')return `<label>${n}${sel('"'+n+'"',f.split(':')[2].split('|'),v[n])}</label>`;
@@ -117,17 +161,21 @@ if(t=='img')return `<label>Picture<input type=file accept="image/*" class=img></
 return `<label>${n}${o?sel(n,o,v[n]):t=='area'?`<textarea name=${n}>${esc(v[n])}</textarea>`:`<input name="${n}" type=${t||'text'} ${t=='number'?'min=0':''} value="${esc(v[n])}" ${n=='title'?'required':''}>`}</label>`}).join('')+(x?`<button type=button data-a="del" data-k="${k}" data-i="${x.id}">Delete</button>`:''),f=>{const n=Object.fromEntries(f);n.title=n.title.trim();if(!n.title)return 'Enter a title.';if(T[k][1].includes('days:days'))n.days=f.getAll('days').map(Number);
 if((k=='priorities'||k=='events')&&!n.date)return 'Choose a date.';
 if(k=='tummy'&&!(n.minutes>0))return 'Enter the minutes.';T[k][1].filter(f=>f.endsWith(':check')).forEach(f=>{const c=f.split(':')[0];n[c]=!!n[c]});
-const others=S[k].filter(y=>y!=x);if(k!='tummy'&&k!='sessions'&&others.some(y=>y.title.toLowerCase()==n.title.toLowerCase()&&y.date==n.date&&y.time==n.time&&y.who==n.who&&y.period==n.period&&y.age==n.age&&y.subject==n.subject&&y.category==n.category))return 'That already exists.';
+const others=S[k].filter(y=>y!=x);if(!['tummy','sessions','quranlog','nutrition','workouts','sadaqah'].includes(k)&&others.some(y=>y.title.toLowerCase()==n.title.toLowerCase()&&y.date==n.date&&y.time==n.time&&y.who==n.who&&y.period==n.period&&y.age==n.age&&y.meal==n.meal&&y.kind==n.kind&&y.subject==n.subject&&y.category==n.category))return 'That already exists.';
 if(k=='priorities'&&others.filter(y=>y.date==n.date).length>2)return 'That day already has three priorities.';
 x?Object.assign(x,n):S[k].push({id:Date.now().toString(36)+Math.random().toString(36).slice(2),log:{},...n})})}
 const ask=(msg,fn)=>sheet('Please confirm',`<p>${msg}</p>`,()=>{fn()},'Yes, continue');
 function valid(d){return d&&d.v===1&&d.set&&Array.isArray(d.set.order)&&Array.isArray(d.set.hide)&&d.set.order.every(k=>W[k])&&Object.keys(T).every(k=>Array.isArray(d[k])&&d[k].every(x=>x&&/^[a-z0-9]+$/.test(x.id)&&typeof x.title=='string'))}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,v,k,i,d}=b.dataset,x=k&&S[k].find(y=>y.id==i),s=S.set;
-if(a=='add')return edit(k,null,d,b.dataset.w);if(a=='edit')return edit(k,x,d);
+if(a=='add'){edit(k,null,d,b.dataset.w);if(b.dataset.c)$('#dlg [name=category]').value=b.dataset.c;return}if(a=='edit')return edit(k,x,d);
 if(a=='del')return ask('Permanently delete this item?',()=>S[k]=S[k].filter(y=>y.id!=i));
-if(a=='reset')return ask(`Permanently erase ${v=='all'?'all data and settings':v}?`,()=>v=='all'?S=fresh():S[v]=[]);
-if(a=='tick'){if(LOG.includes(k)){x.log||={};x.log[d]=b.checked}else if(k=='milestones')x.observed=b.checked?ymd(new Date()):'';else x.done=b.checked;save()}
-if(a=='go')page=v;if(a=='tab')tab[page]=+v;
+if(a=='reset')return ask(`Permanently erase ${v=='all'?'all data and settings':v}?`,()=>v=='all'?S=fresh():S[v]=fresh()[v]);
+if(a=='tick'){if(LOG.includes(k)){x.log||={};x.log[key(k,x,d)]=b.checked}else if(k=='milestones')x.observed=b.checked?ymd(new Date()):'';else x.done=b.checked;save()}
+if(a=='go')page=v;
+if(a=='flag'){x[v]=b.checked;save()}
+if(a=='shop'){let c=0;for(const line of (x['ingredients (one per line)']||'').split('\n').map(l=>l.trim()).filter(Boolean))if(!S.groceries.some(g=>!g.done&&g.title.toLowerCase()==line.toLowerCase())){S.groceries.push({id:'g'+Date.now().toString(36)+c++,title:line,notes:'For '+x.title,log:{}})}save();return sheet('Groceries',`<p>${c} new items added.</p>`,()=>{},'Done')}
+if(a=='water'){const d=ymd(new Date());S.water[d]=Math.max(0,(S.water[d]||0)+ +v);save()}
+if(a=='targets')return sheet('Health goals',['water goal','step goal','goal weight','calorie target','protein target','carb target','fat target'].map(n=>`<label>${n} (optional)<input type=number min=0 name="${n}" value="${esc(s[n])}"></label>`).join('')+`<label>Weight unit${sel('wu',['kg','lb'],s.wu)}</label>`,f=>{Object.assign(s,Object.fromEntries(f))});if(a=='tab')tab[page]=+v;
 if(a=='person'){const p=S.people[v]||{};return sheet('Profile',`<label>Name<input name=name value="${esc(p.name)}"></label><label>Birthday<input type=date name=birthday value="${esc(p.birthday)}"></label><label>Information<textarea name=info>${esc(p.info)}</textarea></label><label>Photo<input type=file accept="image/*" class=img></label><input type=hidden name=photo value="${esc(p.photo)}">`,f=>{S.people[v]=Object.fromEntries(f)})}if(a=='day'){day=v;page='calendar'}
 if(a=='month'){const c=at(day);day=ymd(new Date(c.getFullYear(),c.getMonth()+ +v,1))}
 if(a=='up'&&+v){[s.order[v-1],s.order[v]]=[s.order[v],s.order[v-1]];save()}
