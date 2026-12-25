@@ -1,1 +1,1 @@
-{"name":"The Life Dashboard","short_name":"Life","start_url":"./","display":"standalone","background_color":"#fbf7f0","theme_color":"#fbf7f0","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}
+{"name": "The Life Dashboard", "short_name": "Life", "start_url": "./", "display": "standalone", "background_color": "#fbe8ee", "theme_color": "#8f1d47", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png"}]}
