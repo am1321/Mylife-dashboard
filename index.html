@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>The Life Dashboard</title>
 <meta name="claude:search" content="A personal life planner with daily priorities, habits, calendar, routines, notes and groceries. Soft ivory and mauve, mobile-first.">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#8f1d47">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=DM+Sans:wght@400;600&family=Parisienne&display=swap" rel="stylesheet">
 <style>
@@ -243,7 +243,8 @@ if(a=='export'){const j=JSON.stringify(S);return sheet('Back up',`<p>Copy this t
 if(a=='import')return sheet('Restore',`<p>This replaces everything now in the app.</p><label>Paste backup text<textarea name=j rows=5></textarea></label><label>Or choose a file<input type=file id=bf></label>`,f=>{try{const n={...fresh(),...JSON.parse(f.get('j'))};if(!valid(n))throw 0;S=n}catch(e){return 'That is not a valid backup.'}},'Replace my data');
 if(page!=before&&a!='back'){if(b.closest('nav'))hist=[];else hist.push(before)}
 render()});
-document.addEventListener('input',e=>{if(e.target.id!='q'&&e.target.id!='newest')return;const q=$('#q').value.trim().toLowerCase();let r=[];if(q)for(const k of Object.keys(T))for(const x of S[k])if(JSON.stringify(Object.values(x).filter(v=>typeof v=='string'&&!v.startsWith('data:'))).toLowerCase().includes(q))r.push([k,x]);r.sort((a,b)=>$('#newest').checked?(b[1].date||'').localeCompare(a[1].date||''):a[1].title.localeCompare(b[1].title));$('#res').innerHTML=q?`<section><h2>${r.length} found</h2>${r.slice(0,60).map(([k,x])=>`<p><b>${esc(x.title)}</b> <small>${T[k][0]}</small></p>`).join('')}</section>`:''});
+document.addEventListener('input',e=>{if(e.target.matches?.('.ld')){if(e.target.value===''){const x=S.tasks.find(y=>y.id==e.target.dataset.i);if(x&&x.date){x.date='';save();render()}}return}
+if(e.target.id!='q'&&e.target.id!='newest')return;const q=$('#q').value.trim().toLowerCase();let r=[];if(q)for(const k of Object.keys(T))for(const x of S[k])if(JSON.stringify(Object.values(x).filter(v=>typeof v=='string'&&!v.startsWith('data:'))).toLowerCase().includes(q))r.push([k,x]);r.sort((a,b)=>$('#newest').checked?(b[1].date||'').localeCompare(a[1].date||''):a[1].title.localeCompare(b[1].title));$('#res').innerHTML=q?`<section><h2>${r.length} found</h2>${r.slice(0,60).map(([k,x])=>`<p><b>${esc(x.title)}</b> <small>${T[k][0]}</small></p>`).join('')}</section>`:''});
 document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.matches?.('.ln'))e.target.blur()});
 document.addEventListener('change',async e=>{const tg=e.target;
 if(tg.matches('#newline')){const v=tg.value.trim();if(v){S.tasks.push({id:'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:v,line:true,date:'',log:{}});save();render();setTimeout(()=>$('#newline')?.focus())}return}
